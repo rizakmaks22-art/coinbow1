@@ -1,0 +1,132 @@
+package com.example.coinbow;
+
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrowableItemProjectile;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Подброшенная монетка. Если в неё попадает стрела, стрела рикошетит
+ * в другую монетку (приоритет) или в ближайшего моба, получая бонус урона.
+ */
+public class CoinEntity extends ThrowableItemProjectile {
+    private static final int MAX_AGE = 40;            // тиков жизни (2 секунды)
+    private static final double RANGE = 40.0;         // дальность поиска цели
+    private static final double BONUS_DAMAGE = 2.0;   // прибавка к урону за рикошет
+
+    public CoinEntity(EntityType<? extends CoinEntity> type, Level level) {
+        super(type, level);
+    }
+
+    @Override
+    protected Item getDefaultItem() {
+        return ModItems.COIN;
+    }
+
+    @Override
+    protected boolean canHitEntity(Entity entity) {
+        return false; // монетка ни с кем не сталкивается, стрелы мы ищем вручную
+    }
+
+    @Override
+    protected void onHitBlock(BlockHitResult result) {
+        if (!(level() instanceof ServerLevel)) return;
+        discard();
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (isRemoved()) return;
+        if (!(level() instanceof ServerLevel serverLevel)) return;
+
+        if (tickCount > MAX_AGE) {
+            discard();
+            return;
+        }
+
+        AABB hitBox = getBoundingBox().inflate(0.35);
+        List<AbstractArrow> arrows = serverLevel.getEntitiesOfClass(
+                AbstractArrow.class,
+                getBoundingBox().inflate(6.0),
+                a -> a.isAlive() && a.getDeltaMovement().lengthSqr() > 0.25);
+
+        for (AbstractArrow arrow : arrows) {
+            Vec3 end = arrow.position();
+            Vec3 start = end.subtract(arrow.getDeltaMovement());
+            boolean touched = hitBox.contains(end) || hitBox.clip(start, end).isPresent();
+            if (touched) {
+                ricochet(serverLevel, arrow);
+                discard();
+                return;
+            }
+        }
+    }
+
+    private void ricochet(ServerLevel level, AbstractArrow arrow) {
+        Vec3 from = position().add(0, getBbHeight() / 2.0, 0);
+        Vec3 aim = findAim(level, arrow, from);
+
+        level.sendParticles(ParticleTypes.CRIT, from.x, from.y, from.z, 15, 0.2, 0.2, 0.2, 0.2);
+        level.playSound(null, from.x, from.y, from.z,
+                SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.0f, 1.8f);
+
+        if (aim == null) {
+            return; // цели нет, стрела просто летит дальше
+        }
+
+        double speed = Math.max(arrow.getDeltaMovement().length(), 2.5);
+        Vec3 dir = aim.subtract(from).normalize();
+
+        arrow.setPos(from);
+        arrow.setDeltaMovement(dir.scale(speed));
+        arrow.setBaseDamage(arrow.getBaseDamage() + BONUS_DAMAGE);
+        arrow.setCritArrow(true);
+        arrow.hurtMarked = true;
+    }
+
+    private Vec3 findAim(ServerLevel level, AbstractArrow arrow, Vec3 from) {
+        AABB area = getBoundingBox().inflate(RANGE);
+        Entity shooter = arrow.getOwner();
+
+        // 1) другая монетка: цепочки комбо
+        Optional<CoinEntity> coin = level.getEntitiesOfClass(CoinEntity.class, area,
+                        c -> c != this && c.isAlive() && canSee(level, from, c))
+                .stream()
+                .min(Comparator.comparingDouble(c -> c.distanceToSqr(this)));
+        if (coin.isPresent()) {
+            return coin.get().getBoundingBox().getCenter();
+        }
+
+        // 2) ближайший живой моб (игроков не трогаем)
+        Optional<LivingEntity> mob = level.getEntitiesOfClass(LivingEntity.class, area,
+                        e -> e.isAlive() && e != shooter && !(e instanceof Player) && canSee(level, from, e))
+                .stream()
+                .min(Comparator.comparingDouble(e -> e.distanceToSqr(this)));
+        return mob.map(e -> e.getBoundingBox().getCenter()).orElse(null);
+    }
+
+    private boolean canSee(ServerLevel level, Vec3 from, Entity target) {
+        Vec3 to = target.getBoundingBox().getCenter();
+        BlockHitResult hit = level.clip(new ClipContext(
+                from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
+        return hit.getType() == HitResult.Type.MISS;
+    }
+}

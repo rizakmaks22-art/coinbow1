@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "coinbow",
+  "version": "1.0.0",
+  "name": "Coin Bow",
+  "description": "Подбрось монетку и попади в неё стрелой: выстрел рикошетит в цель с бонусным уроном.",
+  "authors": ["you"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.example.coinbow.CoinBowMod"],
+    "client": ["com.example.coinbow.client.CoinBowClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.0",
+    "minecraft": "~26.2",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
