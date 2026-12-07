@@ -12,6 +12,8 @@ base {
 
 repositories {
     mavenCentral()
+    maven { url = 'https://libraries.minecraft.net/' }
+    maven { url = 'https://maven.fabricmc.net/' }
 }
 
 loom {
