@@ -97,7 +97,12 @@ public class CoinEntity extends ThrowableItemProjectile {
 
         arrow.setPos(from);
         arrow.setDeltaMovement(dir.scale(speed));
-        arrow.setBaseDamage(arrow.getBaseDamage() + BONUS_DAMAGE);
+                int hits = 0;
+        for (String tag : arrow.getTags()) {
+            if (tag.startsWith("coinbow_hit_")) hits++;
+        }
+        arrow.addTag("coinbow_hit_" + hits);
+        arrow.setBaseDamage(2.0 + BONUS_DAMAGE * (hits + 1));
         arrow.setCritArrow(true);
         arrow.hurtMarked = true;
     }
