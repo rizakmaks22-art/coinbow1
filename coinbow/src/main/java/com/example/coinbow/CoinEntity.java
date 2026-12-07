@@ -2,7 +2,9 @@ package com.example.coinbow;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.WeakHashMap;
 
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -31,6 +33,9 @@ public class CoinEntity extends ThrowableItemProjectile {
     private static final double RANGE = 40.0;         // дальность поиска цели
     private static final double BONUS_DAMAGE = 2.0;   // прибавка к урону за рикошет
 
+    // Сколько рикошетов уже сделала каждая стрела
+    private static final Map<AbstractArrow, Integer> HITS = new WeakHashMap<>();
+
     public CoinEntity(EntityType<? extends CoinEntity> type, Level level) {
         super(type, level);
     }
@@ -42,7 +47,7 @@ public class CoinEntity extends ThrowableItemProjectile {
 
     @Override
     protected boolean canHitEntity(Entity entity) {
-        return false; // монетка ни с кем не сталкивается, стрелы мы ищем вручную
+        return false; // монетка ни с кем не сталкивается, стрелы ищем вручную
     }
 
     @Override
@@ -97,12 +102,10 @@ public class CoinEntity extends ThrowableItemProjectile {
 
         arrow.setPos(from);
         arrow.setDeltaMovement(dir.scale(speed));
-                int hits = 0;
-        for (String tag : arrow.getTags()) {
-            if (tag.startsWith("coinbow_hit_")) hits++;
-        }
-        arrow.addTag("coinbow_hit_" + hits);
-        arrow.setBaseDamage(2.0 + BONUS_DAMAGE * (hits + 1));
+
+        int hits = HITS.merge(arrow, 1, Integer::sum);
+        arrow.setBaseDamage(2.0 + BONUS_DAMAGE * hits);
+
         arrow.setCritArrow(true);
         arrow.hurtMarked = true;
     }
