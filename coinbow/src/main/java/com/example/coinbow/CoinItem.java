@@ -38,7 +38,7 @@ public class CoinItem extends Item {
                     SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.8f, 1.6f);
         }
 
-        stack.consume(1, player);
+        // Монетка не расходуется: она бесконечная
         return InteractionResult.SUCCESS;
     }
 }
