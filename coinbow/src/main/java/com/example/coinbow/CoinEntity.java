@@ -31,7 +31,7 @@ import net.minecraft.world.phys.Vec3;
 public class CoinEntity extends ThrowableItemProjectile {
     private static final int MAX_AGE = 40;            // тиков жизни (2 секунды)
     private static final double RANGE = 40.0;         // дальность поиска цели
-    private static final double BONUS_DAMAGE = 2.0;   // прибавка к урону за рикошет
+    private static final double BONUS_DAMAGE = 3.0;   // прибавка к урону за рикошет
 
     // Сколько рикошетов уже сделала каждая стрела
     private static final Map<AbstractArrow, Integer> HITS = new WeakHashMap<>();
